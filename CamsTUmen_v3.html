@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Камеры наблюдения - Тюмень</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e0e0e0; height: 100vh; display: flex; overflow: hidden; }
+
+  aside { width: 380px; background: #1a1d27; border-right: 1px solid #2a2d3a; display: flex; flex-direction: column; flex-shrink: 0; }
+  .search-box { padding: 15px; border-bottom: 1px solid #2a2d3a; }
+  .search-input { width: 100%; background: #11131a; border: 1px solid #3a3d4a; color: #fff; padding: 10px 12px; border-radius: 6px; font-size: 13px; outline: none; }
+  
+  .address-list { flex: 1; overflow-y: auto; }
+  .address-item { padding: 12px 15px; border-bottom: 1px solid #232632; cursor: pointer; transition: background 0.1s; }
+  .address-item:hover { background: #242835; }
+  .address-item.active { background: #2d3245; border-left: 3px solid #5a8dee; }
+  
+  .address-item.city-style { border-left: 3px solid #f1c40f; background: rgba(241, 196, 15, 0.03); }
+  .address-item.city-style h4 { color: #f1c40f; }
+
+  .address-item h4 { font-size: 13px; color: #fff; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+  .address-item h4 span { color: #5a8dee; font-family: monospace; font-size: 11px; font-weight: bold; }
+  .address-item p { font-size: 11px; color: #888; line-height: 1.4; margin-bottom: 8px; }
+  
+  .entrance-group { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .ent-btn { background: #3a3d4a; border: none; color: #fff; font-size: 10px; padding: 3px 6px; border-radius: 3px; cursor: pointer; }
+  .ent-btn:hover { background: #5a8dee; }
+  .ent-btn.active-cam { background: #5a8dee; }
+
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #000; }
+  header { background: #1a1d27; border-bottom: 1px solid #2a2d3a; padding: 10px 16px; display: flex; align-items: center; gap: 12px; z-index: 10; }
+  
+  .control-group { display: flex; align-items: center; gap: 5px; }
+  .control-group label { font-size: 10px; color: #666; text-transform: uppercase; font-weight: bold; }
+
+  .nav-btn { background: #2a2d3a; border: 1px solid #3a3d4a; color: #ccc; width: 26px; height: 26px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  .live-btn { background: #2a2d3a; border: 1px solid #3a3d4a; color: #888; height: 28px; padding: 0 10px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: bold; display: flex; align-items: center; gap: 6px; }
+  .live-btn.active { color: #ff4d4d; border-color: #ff4d4d; background: rgba(255, 77, 77, 0.1); }
+  .live-btn .dot { width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+
+  .num-input, .date-input, .select-input, .token-input { background: #11131a; border: 1px solid #3a3d4a; color: #fff; height: 28px; border-radius: 4px; font-size: 12px; outline: none; padding: 0 5px; }
+  .num-input { width: 55px; text-align: center; }
+
+  .viewer { flex: 1; position: relative; background: #000; overflow: hidden; }
+  #stream-frame { width: 100%; height: 100%; border: none; position: absolute; top: 0; left: 0; }
+  .url-display { font-size: 10px; color: #333; flex: 1; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: monospace; }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-thumb { background: #3a3d4a; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<aside>
+  <div class="search-box">
+    <input type="text" class="search-input" id="search" placeholder="Поиск (адрес, ЖК, ID)..." autocomplete="off">
+  </div>
+  <div class="address-list" id="address-list"></div>
+</aside>
+
+<main>
+  <header>
+    <div class="control-group"><label>ЖК</label><input class="num-input" id="jk-input" type="number" value="3030"></div>
+    <div class="control-group"><label>Кам</label><button class="nav-btn" onclick="changeVal('cam-input', -1)">‹</button><input class="num-input" id="cam-input" type="number" value="1045"><button class="nav-btn" onclick="changeVal('cam-input', 1)">›</button></div>
+    <div class="control-group"><label>Токен</label><input class="token-input" id="token-input" type="text" value="lol"></div>
+    <div class="control-group">
+      <button class="live-btn" id="live-btn" onclick="goOnline()"><span class="dot"></span> LIVE</button>
+      <input class="date-input" id="date-input" type="date">
+      <select class="select-input" id="hour-from"></select>
+      <select class="select-input" id="hour-to"></select>
+    </div>
+    <span class="url-display" id="url-display"></span>
+  </header>
+  <div class="viewer">
+    <iframe id="stream-frame" src="about:blank" allowfullscreen></iframe>
+  </div>
+</main>
+
+<script>
+  const camerasData = [
+    {id: 1500, cam: 1002, addr: "Городские камеры Тюмени", jhour: "🏙 УЛИЦЫ ГОРОДА", ent: "1002 1003 1004 1006 1008 1010 1011 1012 1013 1014 1015 1016 1017 1018 1024 1027 1028 1029 1031 1032 1033 1034 1035 1036 1038 1039 1042 1043 1044 1047 1048 1049 1051 1052 1053 1054 1055 1057 1058 1059 1060", type: "city"},
+    {id: 1001, cam: 1066, addr: "Федюнинского 64, 64к2", jhour: "ЖК Три богатыря (Новопатрушево)", ent: ""},
+    {id: 1002, cam: 1082, addr: "Федюнинского 62, 62к1, 62к2", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1004, cam: 1037, addr: "Велижанская 68, 68к1, 70", jhour: "ЖК Заречный", ent: ""},
+    {id: 1005, cam: 1032, addr: "Фармана Салманова 4, 6, 8, 10", jhour: "ЖК Легенда Парк", ent: ""},
+    {id: 1007, cam: 1090, addr: "Митинского 3, 3к1, 5, 7", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1008, cam: 1012, addr: "Велижанская 68 Паркинг", jhour: "ЖК Заречный", ent: ""},
+    {id: 1009, cam: 1075, addr: "Федюнинского 60, 60/1, 60к2", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1011, cam: 1015, addr: "Чаркова 28", jhour: "ЖК Новый Мыс 3", ent: ""},
+    {id: 1012, cam: 1058, addr: "Шарова 9, 9к1, Митинского 7к1", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1013, cam: 1005, addr: "Гнаровской 4", jhour: "", ent: ""},
+    {id: 1015, cam: 1068, addr: "Федюнинского 58, 58к1, 58к2", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1016, cam: 1022, addr: "Шарова 8, 10а, 12а, 16а", jhour: "ЖК Новопатрушево (4 этажа)", ent: ""},
+    {id: 1017, cam: 1065, addr: "Шарова 7, 7к2", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1018, cam: 1020, addr: "Западно-сибирская 2", jhour: "ЖК Добрый", ent: ""},
+    {id: 1019, cam: 1086, addr: "Вадима Бованенко 1-5", jhour: "ЖК Легенда Парк", ent: ""},
+    {id: 1020, cam: 1034, addr: "Посьета 8 - 10", jhour: "Посьета 8 - 10", ent: ""},
+    {id: 1021, cam: 1044, addr: "Велижанская 66, 66к2", jhour: "ЖК Заречный", ent: "1101-1103"},
+    {id: 1022, cam: 1064, addr: "Федюнинского 56,56к1,56к2", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1023, cam: 1058, addr: "Шарова 3-5", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1024, cam: 1036, addr: "Интернациональная 199", jhour: "", ent: ""},
+    {id: 1025, cam: 1021, addr: "Абдуллина 6, Менделеева 2", jhour: "ЖК Кристалл", ent: ""},
+    {id: 1026, cam: 1025, addr: "Менделеева 7, Зелинского 16", jhour: "ЖК Времена года", ent: ""},
+    {id: 1027, cam: 1036, addr: "Посьета 12-16", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1028, cam: 1052, addr: "Путилова 43", jhour: "ЖК Лукоморье", ent: ""},
+    {id: 1029, cam: 1023, addr: "Муравленко 11", jhour: "ЖК Фамилия", ent: ""},
+    {id: 1030, cam: 1064, addr: "Федюнинского 54, 54к2", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1031, cam: 1012, addr: "Жуковского 88, 88к1", jhour: "", ent: ""},
+    {id: 1032, cam: 1005, addr: "Малиновского 8", jhour: "", ent: ""},
+    {id: 1033, cam: 1067, addr: "Шарова к1", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1034, cam: 1067, addr: "Никитина 2-6", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1035, cam: 1013, addr: "Мельникайте 144", jhour: "ЖК на Мельникайте", ent: "1101-1103"},
+    {id: 1036, cam: 1050, addr: "Тальниковая 1-9", jhour: "ЖК Дебют", ent: "1100-1105"},
+    {id: 1037, cam: 1036, addr: "Никитина 2к1", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1038, cam: 1015, addr: "Горького 90", jhour: "", ent: ""},
+    {id: 1039, cam: 1038, addr: "Судоремонтная 29-31", jhour: "", ent: ""},
+    {id: 1040, cam: 1028, addr: "Никитина 4к1", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1041, cam: 1143, addr: "Посьета 11", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 1042, cam: 1013, addr: "Широтная 211", jhour: "ЖК Хороший", ent: "1100"},
+    {id: 1043, cam: 1020, addr: "Чаркова 69к1", jhour: "ЖК на Пражской", ent: ""},
+    {id: 1044, cam: 1012, addr: "Малиновского 6а", jhour: "", ent: ""},
+    {id: 2001, cam: 1040, addr: "Воронцова 1-7", jhour: "ЖК Первая линия Гавань", ent: "1100-1104"},
+    {id: 2002, cam: 1007, addr: "Боровская 33", jhour: "", ent: ""},
+    {id: 2003, cam: 1072, addr: "Монтажников 34, Никитина 8, 12", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 2004, cam: 1087, addr: "Трофимовой 11-13", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 2005, cam: 1054, addr: "Героев сталинградской битвы 1-11", jhour: "ЖК Первая линия Пляж", ent: "1100-1120"},
+    {id: 2006, cam: 1056, addr: "Трофимовой 5-7", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 2007, cam: 1028, addr: "", jhour: "", ent: ""},
+    {id: 2009, cam: 1088, addr: "Посьета 3, Трофимовой 4к1", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 2010, cam: 1016, addr: "Муравленко 1-3", jhour: "ЖК Современник", ent: ""},
+    {id: 2012, cam: 1016, addr: "Таежная 2", jhour: "", ent: "1100-1103"},
+    {id: 2013, cam: 1031, addr: "Верхнетарманская 5", jhour: "ЖК Новый Мыс 2", ent: ""},
+    {id: 2014, cam: 1022, addr: "Джанбровского 17-19", jhour: "ЖК Квартал на Московском", ent: "1100-1112"},
+    {id: 2015, cam: 1022, addr: "Пушкина 16", jhour: "ЖК Меридиан ЮГ", ent: "1100-1107"},
+    {id: 2016, cam: 1078, addr: "Митинского 4", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 2017, cam: 1014, addr: "Монтажников 36", jhour: "ЖК Бриллиант (Новопатрушево)", ent: ""},
+    {id: 2019, cam: 1016, addr: "Севергина 2", jhour: "ЖК Смородина", ent: "1100-1103"},
+    {id: 2020, cam: 1029, addr: "", jhour: "ЖК ТЕСЛА ПАРК", ent: ""},
+    {id: 2021, cam: 1030, addr: "Верхнетарм 1-3", jhour: "ЖК Новый Мыс 2", ent: ""},
+    {id: 2022, cam: 1073, addr: "Митинского 6, трофимовой 2", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 2023, cam: 1018, addr: "", jhour: "ЖК Спутник", ent: "1100-1102"},
+    {id: 2024, cam: 1047, addr: "Пушкина 14", jhour: "ЖК Меридиан ЮГ", ent: ""},
+    {id: 2025, cam: 1046, addr: "Монтажников 38, трофимовой 12", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 2028, cam: 1007, addr: "Широтная 217", jhour: "", ent: ""},
+    {id: 2029, cam: 1048, addr: "Звягина 9", jhour: "ЖК ЗЕЛЕНЫЕ АЛЛЕИ", ent: "1100-1113"},
+    {id: 2032, cam: 1049, addr: "Петра Ершова 10", jhour: "ЖК Меридиан ЮГ", ent: "1100-1112"},
+    {id: 2033, cam: 1027, addr: "Джанбровского 17", jhour: "ЖК PRIME Квартал", ent: "1100-1112"},
+    {id: 2034, cam: 1071, addr: "Менжинского 60", jhour: "ЖК Малевич", ent: "1100-1105"},
+    {id: 2035, cam: 1021, addr: "Трофимовой 8", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 2038, cam: 1028, addr: "Монтажников 40", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 2039, cam: 1018, addr: "Краснооктябрьская 8", jhour: "ЖК ДОК", ent: "1100-1103"},
+    {id: 2040, cam: 1026, addr: "", jhour: "ЖК Гагаринский Парк", ent: "1100-1113"},
+    {id: 3011, cam: 1028, addr: "Монтажников 42", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 3013, cam: 1031, addr: "Монтажников 42а", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 3014, cam: 1030, addr: "Монтажников 42б", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 3015, cam: 1020, addr: "Краснооктябрьская 6", jhour: "ЖК ДОК", ent: ""},
+    {id: 3016, cam: 1018, addr: "Монтажников 42к1", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 3019, cam: 1030, addr: "Посьета 4к1", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 3021, cam: 1020, addr: "Посьета 4", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 3022, cam: 1005, addr: "ЖК ДОК СОСЕДСКИЙ ЦЕНТР", jhour: "ЖК ДОК", ent: ""},
+    {id: 3023, cam: 1036, addr: "", jhour: "ЖК Зеленые аллеи", ent: ""},
+    {id: 3024, cam: 1035, addr: "", jhour: "ЖК Зеленые аллеи", ent: ""},
+    {id: 3025, cam: 1033, addr: "Казачьи луга 11", jhour: "", ent: ""},
+    {id: 3026, cam: 1038, addr: "", jhour: "ЖК Зеленые аллеи", ent: ""},
+    {id: 3027, cam: 1030, addr: "Шарова 27", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 3028, cam: 1028, addr: "Шарова 25", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 3029, cam: 1022, addr: "Шарова 23А", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 3030, cam: 1045, addr: "Юрия Рогачева 9к2", jhour: "ЖК Чаркова 72", ent: ""},
+    {id: 3031, cam: 1024, addr: "Гоголя 9", jhour: "ЖК Меридиан ЮГ", ent: ""},
+    {id: 3033, cam: 1106, addr: "Прайм Квартал", jhour: "ЖК Прайм", ent: ""},
+    {id: 3035, cam: 1056, addr: "Судостроителей 48к2", jhour: "ЖК Кедровый берег", ent: "1100-1108"},
+    {id: 3036, cam: 1034, addr: "Звягина 5", jhour: "ЖК Зеленые аллеи", ent: ""},
+    {id: 3037, cam: 1028, addr: "Посьета 6", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 3038, cam: 1028, addr: "Шарова 23", jhour: "ЖК Новопатрушево", ent: ""},
+    {id: 3039, cam: 1034, addr: "Звягина 4", jhour: "ЖК Зеленые аллеи", ent: ""},
+    {id: 3040, cam: 1021, addr: "Шарова 21", jhour: "ЖК Новопатрушево", ent: ""}
+  ];
+
+  const jkIn = document.getElementById('jk-input'), camIn = document.getElementById('cam-input'), tokenIn = document.getElementById('token-input');
+  const dateIn = document.getElementById('date-input'), hFrom = document.getElementById('hour-from'), hTo = document.getElementById('hour-to');
+  const frame = document.getElementById('stream-frame'), liveBtn = document.getElementById('live-btn'), listEl = document.getElementById('address-list');
+
+  function parseEntrances(str) {
+    if (!str) return [];
+    const parts = str.split(/[ ,]+/).filter(Boolean);
+    const res = [];
+    parts.forEach(p => {
+      if (p.includes('-')) {
+        const r = p.split('-').map(Number);
+        for (let i = r[0]; i <= r[1]; i++) res.push(i);
+      } else res.push(p);
+    });
+    return res;
+  }
+
+  function renderList(filter = "") {
+    listEl.innerHTML = "";
+    camerasData.filter(i => (i.addr + i.jhour + i.id).toLowerCase().includes(filter.toLowerCase())).forEach(item => {
+      const div = document.createElement('div');
+      div.className = `address-item ${jkIn.value == item.id ? 'active' : ''} ${item.type === 'city' ? 'city-style' : ''}`;
+      const ents = parseEntrances(item.ent);
+      div.innerHTML = `<h4>${item.jhour || 'ID: '+item.id} <span>#${item.id}</span></h4><p>${item.addr}</p>` +
+        (ents.length ? `<div class="entrance-group">${ents.map(e => `<button class="ent-btn ${jkIn.value==item.id && camIn.value==e ? 'active-cam' : ''}" data-cam="${e}">${e}</button>`).join('')}</div>` : '');
+      div.onclick = (e) => {
+        if (e.target.classList.contains('ent-btn')) camIn.value = e.target.dataset.cam;
+        else camIn.value = item.cam;
+        jkIn.value = item.id;
+        renderList(filter); load();
+      };
+      listEl.appendChild(div);
+    });
+  }
+
+  function load() {
+    const from = dateIn.value ? Math.floor(new Date(`${dateIn.value}T${hFrom.value}:00:00`).getTime() / 1000) : null;
+    const to = dateIn.value ? Math.floor(new Date(`${dateIn.value}T${hTo.value}:00:00`).getTime() / 1000) : null;
+    let sId = `${jkIn.value}-${camIn.value}`; if (jkIn.value == "1500") sId += "-72";
+    let url = `https://streams.cam72.su/${sId}/embed.html?token=${tokenIn.value.trim()}`;
+    if (from && to) { url += `&from=${from}&to=${to}`; liveBtn.classList.remove('active'); } else { liveBtn.classList.add('active'); }
+    document.getElementById('url-display').textContent = url;
+    frame.src = "about:blank"; 
+    setTimeout(() => { frame.src = url; }, 30);
+  }
+
+  function goOnline() { dateIn.value = ""; load(); }
+  function changeVal(id, delta) { const el = document.getElementById(id); delta > 0 ? el.stepUp() : el.stepDown(); load(); }
+
+  for (let i = 0; i < 24; i++) {
+    const v = i.toString().padStart(2, '0');
+    hFrom.add(new Option(`${v}:00`, v)); hTo.add(new Option(`${v}:00`, v));
+  }
+  hFrom.value = "12"; hTo.value = "13";
+  hFrom.onchange = () => { hTo.value = ((parseInt(hFrom.value) + 1) % 24).toString().padStart(2, '0'); load(); };
+  dateIn.onchange = hTo.onchange = jkIn.onchange = camIn.onchange = load;
+  document.getElementById('search').oninput = (e) => renderList(e.target.value);
+  
+  renderList(); load();
+</script>
+</body>
+</html>
