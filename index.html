@@ -6,13 +6,13 @@
 <title>Камеры наблюдения - Тюмень</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e0e0e0; height: 100vh; display: flex; overflow: hidden; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e0e0e0; min-height: 100dvh; display: flex; overflow: hidden; }
 
-  aside { width: 380px; background: #1a1d27; border-right: 1px solid #2a2d3a; display: flex; flex-direction: column; flex-shrink: 0; }
+  aside { width: 380px; max-width: 100vw; background: #1a1d27; border-right: 1px solid #2a2d3a; display: flex; flex-direction: column; flex-shrink: 0; min-height: 0; z-index: 30; transition: transform 0.25s ease; }
   .search-box { padding: 15px; border-bottom: 1px solid #2a2d3a; }
   .search-input { width: 100%; background: #11131a; border: 1px solid #3a3d4a; color: #fff; padding: 10px 12px; border-radius: 6px; font-size: 13px; outline: none; }
   
-  .address-list { flex: 1; overflow-y: auto; }
+  .address-list { flex: 1; overflow-y: auto; min-height: 0; }
   .address-item { padding: 12px 15px; border-bottom: 1px solid #232632; cursor: pointer; transition: background 0.1s; }
   .address-item:hover { background: #242835; }
   .address-item.active { background: #2d3245; border-left: 3px solid #5a8dee; }
@@ -20,8 +20,8 @@
   .address-item.city-style { border-left: 3px solid #f1c40f; background: rgba(241, 196, 15, 0.03); }
   .address-item.city-style h4 { color: #f1c40f; }
 
-  .address-item h4 { font-size: 13px; color: #fff; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
-  .address-item h4 span { color: #5a8dee; font-family: monospace; font-size: 11px; font-weight: bold; }
+  .address-item h4 { font-size: 13px; color: #fff; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .address-item h4 span { color: #5a8dee; font-family: monospace; font-size: 11px; font-weight: bold; flex-shrink: 0; }
   .address-item p { font-size: 11px; color: #888; line-height: 1.4; margin-bottom: 8px; }
   
   .entrance-group { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
@@ -29,44 +29,88 @@
   .ent-btn:hover { background: #5a8dee; }
   .ent-btn.active-cam { background: #5a8dee; }
 
-  main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #000; }
-  header { background: #1a1d27; border-bottom: 1px solid #2a2d3a; padding: 10px 16px; display: flex; align-items: center; gap: 12px; z-index: 10; }
+  .sidebar-backdrop { display: none; }
+
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #000; }
+  header { background: #1a1d27; border-bottom: 1px solid #2a2d3a; padding: 10px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; z-index: 10; }
   
-  .control-group { display: flex; align-items: center; gap: 5px; }
-  .control-group label { font-size: 10px; color: #666; text-transform: uppercase; font-weight: bold; }
+  .menu-btn { display: none; background: #2a2d3a; border: 1px solid #3a3d4a; color: #fff; width: 34px; height: 34px; border-radius: 6px; cursor: pointer; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  
+  .control-group { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .control-group label { font-size: 10px; color: #666; text-transform: uppercase; font-weight: bold; flex-shrink: 0; }
+  .token-group { flex: 1 1 180px; }
+  .period-group { margin-left: auto; flex: 1 1 280px; justify-content: flex-end; }
 
-  .nav-btn { background: #2a2d3a; border: 1px solid #3a3d4a; color: #ccc; width: 26px; height: 26px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .nav-btn { background: #2a2d3a; border: 1px solid #3a3d4a; color: #ccc; width: 30px; height: 30px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 
-  .live-btn { background: #2a2d3a; border: 1px solid #3a3d4a; color: #888; height: 28px; padding: 0 10px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: bold; display: flex; align-items: center; gap: 6px; }
+  .live-btn { background: #2a2d3a; border: 1px solid #3a3d4a; color: #888; height: 32px; padding: 0 12px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: bold; display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
   .live-btn.active { color: #ff4d4d; border-color: #ff4d4d; background: rgba(255, 77, 77, 0.1); }
   .live-btn .dot { width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
 
-  .num-input, .date-input, .select-input, .token-input { background: #11131a; border: 1px solid #3a3d4a; color: #fff; height: 28px; border-radius: 4px; font-size: 12px; outline: none; padding: 0 5px; }
+  .num-input, .date-input, .select-input, .token-input { background: #11131a; border: 1px solid #3a3d4a; color: #fff; height: 32px; border-radius: 4px; font-size: 12px; outline: none; padding: 0 8px; }
   .num-input { width: 55px; text-align: center; }
+  .token-input { min-width: 0; width: 100%; }
+  .date-input { width: 138px; }
+  .select-input { width: 70px; }
 
-  .viewer { flex: 1; position: relative; background: #000; overflow: hidden; }
+  .viewer { flex: 1; position: relative; background: #000; overflow: hidden; min-height: 0; }
   #stream-frame { width: 100%; height: 100%; border: none; position: absolute; top: 0; left: 0; }
-  .url-display { font-size: 10px; color: #333; flex: 1; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: monospace; }
+  .url-display { font-size: 10px; color: #505562; flex: 1 1 240px; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: monospace; }
 
   ::-webkit-scrollbar { width: 6px; }
   ::-webkit-scrollbar-thumb { background: #3a3d4a; border-radius: 3px; }
+
+  @media (max-width: 900px) {
+    aside { position: fixed; top: 0; left: 0; bottom: 0; width: min(86vw, 360px); transform: translateX(-100%); box-shadow: 18px 0 30px rgba(0, 0, 0, 0.45); }
+    body.sidebar-open aside { transform: translateX(0); }
+    .sidebar-backdrop { position: fixed; inset: 0; border: none; background: rgba(6, 8, 12, 0.68); z-index: 20; cursor: pointer; }
+    body.sidebar-open .sidebar-backdrop { display: block; }
+    .menu-btn { display: flex; }
+    header { padding: 12px; gap: 10px; align-items: flex-start; }
+    .control-group { flex: 1 1 calc(50% - 10px); flex-wrap: wrap; align-items: center; }
+    .control-group label { width: 100%; }
+    .token-group, .period-group { flex-basis: 100%; margin-left: 0; justify-content: flex-start; }
+    .period-group .date-input, .period-group .select-input { flex: 1 1 0; min-width: 86px; }
+    .url-display { order: 20; flex-basis: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+    .viewer { min-height: 52vh; }
+  }
+
+  @media (max-width: 640px) {
+    .search-box { padding: 12px; }
+    .search-input { padding: 12px 14px; font-size: 16px; }
+    .address-item { padding: 14px 12px; }
+    .address-item h4 { font-size: 14px; }
+    .address-item p { font-size: 12px; }
+    .entrance-group { gap: 6px; }
+    .ent-btn { font-size: 12px; padding: 6px 9px; }
+    header { padding: 10px; gap: 8px; }
+    .control-group { flex: 1 1 100%; }
+    .nav-btn { width: 36px; height: 36px; }
+    .live-btn, .num-input, .date-input, .select-input, .token-input { height: 36px; font-size: 14px; }
+    .num-input { width: 72px; }
+    .period-group { gap: 8px; }
+    .period-group .live-btn { width: 100%; justify-content: center; }
+    .period-group .date-input { width: 100%; }
+  }
 </style>
 </head>
 <body>
 
-<aside>
+<aside id="sidebar">
   <div class="search-box">
     <input type="text" class="search-input" id="search" placeholder="Поиск (адрес, ЖК, ID)..." autocomplete="off">
   </div>
   <div class="address-list" id="address-list"></div>
 </aside>
+<button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Закрыть список адресов"></button>
 
 <main>
   <header>
+    <button class="menu-btn" id="menu-btn" type="button" aria-label="Открыть список адресов" aria-expanded="false">☰</button>
     <div class="control-group"><label>ЖК</label><input class="num-input" id="jk-input" type="number" value="3030"></div>
     <div class="control-group"><label>Кам</label><button class="nav-btn" onclick="changeVal('cam-input', -1)">‹</button><input class="num-input" id="cam-input" type="number" value="1045"><button class="nav-btn" onclick="changeVal('cam-input', 1)">›</button></div>
-    <div class="control-group"><label>Токен</label><input class="token-input" id="token-input" type="text" value="lol"></div>
-    <div class="control-group">
+    <div class="control-group token-group"><label>Токен</label><input class="token-input" id="token-input" type="text" value="lol"></div>
+    <div class="control-group period-group">
       <button class="live-btn" id="live-btn" onclick="goOnline()"><span class="dot"></span> LIVE</button>
       <input class="date-input" id="date-input" type="date">
       <select class="select-input" id="hour-from"></select>
@@ -182,6 +226,17 @@
   const jkIn = document.getElementById('jk-input'), camIn = document.getElementById('cam-input'), tokenIn = document.getElementById('token-input');
   const dateIn = document.getElementById('date-input'), hFrom = document.getElementById('hour-from'), hTo = document.getElementById('hour-to');
   const frame = document.getElementById('stream-frame'), liveBtn = document.getElementById('live-btn'), listEl = document.getElementById('address-list');
+  const bodyEl = document.body, menuBtn = document.getElementById('menu-btn'), sidebarBackdrop = document.getElementById('sidebar-backdrop');
+  const mobileViewport = window.matchMedia('(max-width: 900px)');
+
+  function setSidebar(open) {
+    bodyEl.classList.toggle('sidebar-open', open);
+    menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function closeSidebarOnMobile() {
+    if (mobileViewport.matches) setSidebar(false);
+  }
 
   function parseEntrances(str) {
     if (!str) return [];
@@ -208,7 +263,7 @@
         if (e.target.classList.contains('ent-btn')) camIn.value = e.target.dataset.cam;
         else camIn.value = item.cam;
         jkIn.value = item.id;
-        renderList(filter); load();
+        renderList(filter); load(); closeSidebarOnMobile();
       };
       listEl.appendChild(div);
     });
@@ -236,6 +291,10 @@
   hFrom.onchange = () => { hTo.value = ((parseInt(hFrom.value) + 1) % 24).toString().padStart(2, '0'); load(); };
   dateIn.onchange = hTo.onchange = jkIn.onchange = camIn.onchange = load;
   document.getElementById('search').oninput = (e) => renderList(e.target.value);
+  menuBtn.onclick = () => setSidebar(!bodyEl.classList.contains('sidebar-open'));
+  sidebarBackdrop.onclick = () => setSidebar(false);
+  window.addEventListener('resize', () => { if (!mobileViewport.matches) setSidebar(false); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') setSidebar(false); });
   
   renderList(); load();
 </script>
